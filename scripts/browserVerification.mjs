@@ -41,10 +41,15 @@ try {
   await page.goto(site + "questions/");
   await expect(page.getByRole("heading", { name: "Browse questions" })).toBeVisible();
   await expect(page.locator(".question-card")).toHaveCount(101);
-  await page.getByLabel("Year", { exact: true }).selectOption("2015");
+  const yearFilter = page.getByRole("combobox", { name: "Year", exact: true });
+  await expect(yearFilter).toBeVisible();
+  for (const name of ["Category / Layer", "Topic", "Question type", "Answer status", "My progress"]) {
+    await expect(page.getByRole("combobox", { name, exact: true })).toBeVisible();
+  }
+  await yearFilter.selectOption("2015");
   await expect(page.locator(".question-card")).toHaveCount(35);
   await expect(page).toHaveURL(/year=2015/);
-  const search = page.getByRole("searchbox");
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
   await search.fill("TCP");
   await expect(page).toHaveURL(/search=TCP/);
   await expect(page.locator(".question-card").first()).toBeVisible();
@@ -66,7 +71,10 @@ try {
   console.log("PASS: search, URL filters, shortcuts, answer reveal and progress persistence");
   await page.goto(site + "practice/");
   await expect(page.getByRole("button", { name: "Start practice" })).toBeVisible();
-  await page.getByLabel("Number of questions").selectOption("5");
+  for (const name of ["Year", "Layer", "Topic"]) {
+    await expect(page.getByRole("combobox", { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole("combobox", { name: "Number of questions", exact: true }).selectOption("5");
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.getByText("Question 1 / 5", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Previous/ })).toBeDisabled();
@@ -106,7 +114,7 @@ try {
   const o = await offline.newPage();
   await o.goto(site);
   await expect(o.getByText("Available offline", { exact: true })).toBeVisible({ timeout: 120_000 });
-  await o.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 30_000 });
+  await o.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, { timeout: 30_000 });
   await offline.setOffline(true);
   await o.goto(site + "practice/");
   await expect(o.getByRole("button", { name: "Start practice" })).toBeVisible();

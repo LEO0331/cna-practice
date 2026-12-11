@@ -30,9 +30,9 @@ let count = 0;
 for (const file of sourceFiles) {
   const relative = path.relative(process.cwd(), file.fileName).split(path.sep).join("/");
   if (relative.startsWith("src/app/") || relative.startsWith("src/data/")) continue;
-  const module = checker.getSymbolAtLocation(file);
-  if (!module || namespace.has(module)) continue;
-  for (const exp of checker.getExportsOfModule(module)) {
+  const moduleSymbol = checker.getSymbolAtLocation(file);
+  if (!moduleSymbol || namespace.has(moduleSymbol)) continue;
+  for (const exp of checker.getExportsOfModule(moduleSymbol)) {
     if (!uses.has(target(exp))) { count++; console.log(relative + ": " + exp.name); }
   }
 }
