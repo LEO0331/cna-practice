@@ -34,7 +34,7 @@ try {
     const ast = ts.createSourceFile(filename, original, ts.ScriptTarget.Latest, true);
     const matches = [];
     function visit(node) {
-      if (ts.isExpressionNode(node) && node.getText(ast) === before) matches.push(node);
+      if ((ts.isCallExpression(node) || ts.isBinaryExpression(node)) && node.getText(ast) === before) matches.push(node);
       ts.forEachChild(node, visit);
     }
     visit(ast);

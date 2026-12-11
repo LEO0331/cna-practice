@@ -24,8 +24,23 @@ async function download(url, signal) {
   const response = await fetch(new Request(url, { cache: "reload", redirect: "error", signal }));
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (!response.ok || !MIME[extension]?.test(type)) throw new Error("Invalid offline response: " + pathname);
-  const bytes = await response.clone().arrayBuffer();
-  if (bytes.byteLength !== expected.bytes) throw new Error("Offline length mismatch: " + pathname);
+  if (!response.body) throw new Error("Missing offline response body: " + pathname);
+  const reader = response.clone().body.getReader();
+  const bytes = new Uint8Array(expected.bytes);
+  let offset = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (offset + value.byteLength > bytes.byteLength) throw new Error("Offline length mismatch: " + pathname);
+      bytes.set(value, offset); offset += value.byteLength;
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => {});
+    void response.body.cancel().catch(() => {});
+    throw error;
+  } finally { reader.releaseLock(); }
+  if (offset !== expected.bytes) throw new Error("Offline length mismatch: " + pathname);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
   if (hex !== expected.sha256) throw new Error("Offline release mismatch: " + pathname);

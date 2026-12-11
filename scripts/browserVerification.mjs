@@ -142,6 +142,15 @@ try {
   await expect(o.getByText("Question 2 / 10", { exact: true })).toBeVisible();
   await o.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Questions" }).click();
   await expect(o.locator(".question-card").first()).toBeVisible();
+  await o.evaluate(async () => {
+    const names = await caches.keys();
+    const name = names.find(value => value.startsWith("cna-offline-"));
+    if (!name) throw new Error("Missing active cache");
+    const cache = await caches.open(name);
+    if (!await cache.delete(new URL("/cna-practice/practice/", location.origin).href)) throw new Error("Missing cached practice route");
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(o.getByText("Offline saving unavailable", { exact: true })).toBeVisible();
   await offline.close();
   console.log("PASS: real service worker, offline reload and navigation");
 } finally {

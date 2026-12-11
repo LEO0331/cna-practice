@@ -43,9 +43,11 @@ export async function verifyExport(directory = "out", base = "/cna-practice") {
   const integrity = JSON.parse(integrityMatch[1]);
   if (Object.keys(integrity).length !== cached.size) throw new Error("Offline manifest entry mismatch");
   for (const route of cached) {
-    if (typeof route !== "string" || (route !== "./" && !/^[A-Za-z0-9_./-]+$/.test(route)) || route.split("/").includes("..") || route.startsWith("/")) throw new Error("Invalid offline route: " + route);
+    if (typeof route !== "string" || !route || /[?#\\]/.test(route) || route.split("/").includes("..") || route.startsWith("/") || /^[a-z]+:/i.test(route)) throw new Error("Invalid offline route: " + route);
     const relative = route === "./" ? "index.html" : route.endsWith("/") ? route + "index.html" : route;
-    const bytes = await readFile(path.join(root, relative));
+    const absolute = path.resolve(root, relative);
+    if (path.relative(root, absolute).startsWith("..") || path.isAbsolute(path.relative(root, absolute))) throw new Error("Offline entry escapes export");
+    const bytes = await readFile(absolute);
     if (integrity[route]?.bytes !== bytes.length || integrity[route]?.sha256 !== createHash("sha256").update(bytes).digest("hex")) throw new Error("Offline integrity mismatch: " + route);
   }
   for (const route of routes) if (!cached.has(route || "./")) throw new Error("Missing offline route: " + route);
