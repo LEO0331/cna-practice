@@ -1,4 +1,4 @@
-import type { AnswerStatus, Category, Question, QuestionType } from "../types/question";
+import { answerStatuses, categoryNames, questionTypes, type AnswerStatus, type Category, type Question, type QuestionType } from "../types/question.ts";
 
 export type QuestionFilters = { year?: number; category?: Category; topic?: string; type?: QuestionType; status?: AnswerStatus; search?: string };
 export type ProgressFilter = "bookmarked" | "reviewed" | "not-reviewed";
@@ -43,4 +43,15 @@ export function siblingQuestions(q: Question, source: Question[]): Question[] {
   if (!q.parentQuestion) return [];
   const parts = source.filter((item) => item.parentQuestion === q.parentQuestion);
   return parts.length > 1 ? parts : [];
+}
+
+// Ignore stale/invalid selections, but preserve the search text verbatim.
+export function parseQuestionFilters(params: Pick<URLSearchParams, "get">, source: readonly Question[]): { filters: QuestionFilters; progress?: ProgressFilter } {
+  const year = source.find(q => q.year !== undefined && String(q.year) === params.get("year"))?.year;
+  const category = Object.keys(categoryNames).find((value): value is Category => value === params.get("category"));
+  const topic = source.find(q => (!category || q.category === category) && slugify(q.topic) === params.get("topic"));
+  const type = questionTypes.find(value => value === params.get("type"));
+  const status = answerStatuses.find(value => value === params.get("status"));
+  const progress = progressFilters.find(item => item.value === params.get("progress"))?.value;
+  return { filters: { year, category, topic: topic ? slugify(topic.topic) : undefined, type, status, search: params.get("search") ?? "" }, progress };
 }

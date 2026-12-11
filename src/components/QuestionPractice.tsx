@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readProgress, saveProgress, type Progress } from "@/lib/progress";
+import { questions } from "@/lib/questions";
 import { shortcutHint } from "@/lib/shortcuts";
 import { answerStatusLabels, type Question } from "@/types/question";
 import { useShortcuts } from "./useShortcuts";
@@ -12,7 +13,7 @@ export function QuestionPractice({ question: q }: { question: Question }) {
   const [answer, setAnswer] = useState(false);
   const [progress, setProgress] = useState<Progress>({ reviewed: [], bookmarked: [] });
   useEffect(() => {
-    const current = readProgress();
+    const current = readProgress(questions.map(item => item.id));
     const next = { ...current, lastViewed: q.id };
     setProgress(next);
     saveProgress(next);
