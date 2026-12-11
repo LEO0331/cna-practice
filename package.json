@@ -8,11 +8,14 @@
     "build": "next build",
     "postbuild": "node scripts/build-offline-cache.mjs",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "stats": "node scripts/dataset-report.mjs",
-    "prebuild": "node scripts/dataset-report.mjs"
+    "prebuild": "node scripts/dataset-report.mjs",
+    "test:browser": "node scripts/browserVerification.mjs",
+    "audit:exports": "node scripts/auditExports.mjs",
+    "check:fast": "npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
     "next": "^16.5.1",
@@ -21,10 +24,12 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.1.0",
+    "axe-core": "4.13.0",
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.1.0",

@@ -124,3 +124,6 @@ h3 { font-size:1.2rem; margin:0 0 10px; }
   .reveal, .question-card { break-inside:avoid; border-color:#bbb; }
   a { color:#000; }
 }
+
+/* Preserve readable foregrounds on the dark theme's light accent buttons and figure panel. */
+@media(prefers-color-scheme:dark) { .button:not(.secondary):not(.ghost){color:#17282e} .button:hover:not(:disabled):not(.secondary):not(.ghost){background:#a3e5df} .figure-note{background:#3c382b;border-color:#85764f;color:var(--ink)} }

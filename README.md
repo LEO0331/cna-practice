@@ -115,3 +115,7 @@ In the year files, `source` is written as `examSource(2015, 4)`.
 ## Future roadmap
 
 The typed data boundary allows a later JSON, CMS, or database import without changing page components. Possible later work includes more years, accounts and cloud sync, answer submission, AI explanation, random quizzes, spaced repetition, difficulty and statistics, import tools, a content editor, Markdown answers, and mathematical notation. These are outside this v1.
+
+## Engineering quality
+
+See [engineering quality gates](docs/engineering-quality.md) and [repository instructions](AGENTS.md). PR CI includes a production-base-path export check and real Chromium verification; branch protection must be configured separately.
