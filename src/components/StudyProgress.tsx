@@ -10,7 +10,7 @@ export function StudyProgress({ labels }: { labels: Record<string, string> }) {
   const ids = Object.keys(labels);
   const [summary, setSummary] = useState(() => progressSummary({ reviewed: [], bookmarked: [] }, ids));
   const [loaded, setLoaded] = useState(false);
-  function refresh() { setSummary(progressSummary(readProgress(), Object.keys(labels))); }
+  function refresh() { setSummary(progressSummary(readProgress(Object.keys(labels)), Object.keys(labels))); }
   useEffect(() => { refresh(); setLoaded(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!loaded) return <section className="panel study-progress" aria-label="Your progress" role="status">Loading saved progress…</section>;
   const percent = summary.total ? Math.round((summary.reviewed / summary.total) * 100) : 0;

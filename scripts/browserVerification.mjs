@@ -89,6 +89,22 @@ try {
   await page.getByRole("button", { name: "Reset progress" }).click();
   await page.goto(site);
   await expect(page.getByText(/0 \/ 101.*reviewed/)).toBeVisible();
+  // Exercise stale shared URLs and corrupt but recoverable v1 storage on the actual exported app.
+  await page.goto(site + "questions/?year=bogus&category=constructor&topic=unknown&type=essay&status=official&progress=bad");
+  await expect(page.locator(".question-card")).toHaveCount(101);
+  await expect(page.getByRole("combobox", { name: "Year", exact: true })).toHaveValue("");
+  await page.evaluate(() => {
+    localStorage.setItem("cna-practice-progress-v1", JSON.stringify({ reviewed: ["2013-q3-b", "2013-q3-b", null, 123], bookmarked: ["gone", true], lastViewed: "../gone" }));
+    localStorage.setItem("cna-practice-session-v1", JSON.stringify({ year: "2013", category: "constructor", topic: "unknown", count: "5", sessionIds: ["gone", "2013-q3-b", "2013-q3-b"], index: 1 }));
+  });
+  await page.goto(site + "practice/");
+  await expect(page.getByText("Question 1 / 1", { exact: true })).toBeVisible();
+  const figure = await page.locator(".figure-note").textContent();
+  assert.ok(figure && figure.includes("Figure required:"));
+  await page.goto(site + "questions/2013-q3-b/");
+  await expect(page.locator(".figure-note")).toHaveText(figure);
+  await expect(page.getByRole("button", { name: "✓ Reviewed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "☆ Bookmark" })).toBeVisible();
   assert.deepEqual(errors, []);
   await online.close();
   console.log("PASS: practice navigation, restore and progress reset");

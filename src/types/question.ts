@@ -21,26 +21,24 @@ export const answerStatusLabels: Record<AnswerStatus, string> = {
   "needs-review": "Needs review",
 };
 
+export const examYears = [2013, 2014, 2015] as const;
+export type ExamYear = typeof examYears[number];
+
 export type PastExamSource = {
   type: "past-exam";
   institution: "University of Adelaide";
   course: "Computer Networks and Applications";
   courseCode: "COMPSCI 3001 / 7039";
-  year: number;
+  year: ExamYear;
   file: string;
-  page?: number;
+  page: number;
 };
 // Reserved for original prompts without verified historical wording; labeled "Study Question".
 export type StudySource = { type: "study"; note?: string };
 export type QuestionSource = PastExamSource | StudySource;
 
-export type Question = {
+type QuestionContent = {
   id: string;
-  year?: number;
-  exam?: string;
-  questionNumber?: string;
-  parentQuestion?: string;
-  part?: string;
   category: Category;
   topic: string;
   subtopics?: string[];
@@ -52,8 +50,15 @@ export type Question = {
   answer: string;
   formulas?: string[];
   tags?: string[];
-  source: QuestionSource;
-  requiresFigure?: boolean;
-  figureDescription?: string;
   answerStatus: AnswerStatus;
 };
+
+type QuestionOrigin =
+  | { source: PastExamSource; year: ExamYear; exam: string; questionNumber: string; parentQuestion?: string; part?: string }
+  | { source: StudySource; year?: never; exam?: never; questionNumber?: never; parentQuestion?: never; part?: never };
+
+type FigureRequirement =
+  | { requiresFigure: true; figureDescription: string }
+  | { requiresFigure?: false; figureDescription?: never };
+
+export type Question = QuestionContent & QuestionOrigin & FigureRequirement;
