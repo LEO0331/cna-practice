@@ -15,7 +15,9 @@
     "prebuild": "node scripts/dataset-report.mjs",
     "test:browser": "node scripts/browserVerification.mjs",
     "audit:exports": "node scripts/auditExports.mjs",
-    "check:fast": "npm run lint && npm run typecheck && npm test"
+    "check:fast": "npm run lint && npm run typecheck && npm test",
+    "check:budgets": "node scripts/checkBundleBudget.mjs",
+    "test:mutation": "node scripts/targetedMutation.mjs"
   },
   "dependencies": {
     "next": "^16.5.1",

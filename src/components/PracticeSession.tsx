@@ -1,66 +1,58 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { categoryNames, filterQuestions, getAvailableYears, getTopics, questions, slugify } from "@/lib/questions";
+import { useEffect, useReducer } from "react";
+import { categoryNames, getAvailableYears, getTopics, questions, slugify } from "@/lib/questions";
 import { readProgress } from "@/lib/progress";
-import { readPracticeSession, savePracticeSession, parsePracticeCount, practiceCounts, type PracticeCount } from "@/lib/practice-session";
-import type { Category } from "@/types/question";
+import { readPracticeSession, savePracticeSession, parsePracticeCount, practiceCounts } from "@/lib/practice-session";
+import { availablePracticeQuestions, initialPracticeState, reducePractice, serializePractice, type PracticeState, type PracticeAction } from "@/lib/practice-state";
 import { QuestionPractice } from "./QuestionPractice";
 import { QuestionPrompt } from "./QuestionPrompt";
-import { parseQuestionFilters } from "@/lib/filters";
 import { ResetProgressButton } from "./ResetProgressButton";
 import { useShortcuts } from "./useShortcuts";
 
+const knownIds = questions.map(q => q.id);
+const reducer = (state: PracticeState, action: PracticeAction) => reducePractice(state, action, questions);
+
 export function PracticeSession() {
-  const [year, setYear] = useState("");
-  const [category, setCategory] = useState<Category | "">("");
-  const [topic, setTopic] = useState("");
-  const [count, setCount] = useState<PracticeCount>("10");
-  const [sessionIds, setSessionIds] = useState<string[]>([]);
-  const [index, setIndex] = useState(0);
-  const [lastViewed, setLastViewed] = useState<string>();
-  const [loaded, setLoaded] = useState(false);
+  const [state, dispatch] = useReducer(reducer, initialPracticeState);
   useEffect(() => {
-    setLastViewed(readProgress(questions.map(q => q.id)).lastViewed);
-    const saved = readPracticeSession(questions.map((q) => q.id));
-    if (saved) {
-      const { filters } = parseQuestionFilters(new URLSearchParams({ year: saved.year, category: saved.category, topic: saved.topic }), questions);
-      setYear(filters.year ? String(filters.year) : ""); setCategory(filters.category ?? ""); setTopic(filters.topic ?? ""); setCount(saved.count);
-      setSessionIds(saved.sessionIds); setIndex(saved.index);
-    }
-    setLoaded(true);
+    dispatch({ type: "restore", saved: readPracticeSession(knownIds), lastViewed: readProgress(knownIds).lastViewed });
   }, []);
   useEffect(() => {
-    if (loaded) savePracticeSession({ year, category, topic, count, sessionIds, index });
-  }, [loaded, year, category, topic, count, sessionIds, index]);
-  const available = useMemo(() => filterQuestions({ year:year ? Number(year) : undefined, category:category || undefined, topic:topic || undefined }), [year,category,topic]);
-  const session = useMemo(() => sessionIds.map((id) => questions.find((q) => q.id === id)).filter((q) => !!q), [sessionIds]);
-  const current = session[index];
-  function start() { setSessionIds(available.slice(0, Math.min(Number(count), available.length)).map((q) => q.id)); setIndex(0); }
-  function reset() { setSessionIds([]); setIndex(0); }
-  useShortcuts((shortcut) => {
-    if (!current) return false;
-    if (shortcut === "previous" && index > 0) setIndex(index - 1);
-    else if (shortcut === "next" && index < session.length - 1) setIndex(index + 1);
+    const saved = serializePractice(state);
+    if (saved) savePracticeSession(saved);
+  }, [state]);
+  useShortcuts(shortcut => {
+    if (state.phase !== "practising") return false;
+    if (shortcut === "previous" && state.index > 0) dispatch({ type: "previous" });
+    else if (shortcut === "next" && state.index < state.ids.length - 1) dispatch({ type: "next" });
     else return false;
     return true;
   });
-  if (!loaded) return <div className="panel practice-config" role="status">Loading saved practice session…</div>;
-  if (sessionIds.length && current) return <div>
-    <div className="practice-top"><strong>Question {index + 1} / {session.length}</strong><button className="button ghost" onClick={reset}>Start new session</button></div>
-    <article className="panel question-main"><QuestionPrompt question={current} label="reference" /><QuestionPractice question={current} /></article>
-    <div className="actions" style={{justifyContent:"space-between", marginBottom:50}}><button className="button secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>← Previous</button><button className="button" disabled={index >= session.length - 1} onClick={() => setIndex(index + 1)}>Next →</button></div>
+  if (state.phase === "restoring") return <div className="panel practice-config" role="status">Loading saved practice session…</div>;
+  if (state.phase === "practising") {
+    const current = questions.find(q => q.id === state.ids[state.index]);
+    if (!current) throw new Error("Practice state references an unavailable question");
+    const { index, ids } = state;
+    return <div>
+    <div className="practice-top"><strong>Question {index + 1} / {ids.length}</strong><button className="button ghost" onClick={() => dispatch({ type: "reset" })}>Start new session</button></div>
+    <article className="panel question-main"><QuestionPrompt question={current} label="reference" /><QuestionPractice key={current.id} question={current} /></article>
+    <div className="actions" style={{justifyContent:"space-between", marginBottom:50}}><button className="button secondary" disabled={index === 0} onClick={() => dispatch({ type: "previous" })}>← Previous</button><button className="button" disabled={index >= ids.length - 1} onClick={() => dispatch({ type: "next" })}>Next →</button></div>
   </div>;
+  }
+  const { year, category, topic, count } = state.config;
+  const { lastViewed } = state;
+  const available = availablePracticeQuestions(state.config, questions);
   return <div className="panel practice-config"><h2>Set up a session</h2><p>Choose a focus, then work through questions one at a time. Your reviewed and bookmarked questions are saved on this device.</p>
     <div className="practice-config-grid">
-      <label className="field"><span id="practice-year-label">Year</span><select aria-labelledby="practice-year-label" value={year} onChange={(e) => setYear(e.target.value)}><option value="">All years</option>{getAvailableYears().map((value) => <option key={value}>{value}</option>)}</select></label>
-      <label className="field"><span id="practice-category-label">Layer</span><select aria-labelledby="practice-category-label" value={category} onChange={(e) => { setCategory(Object.keys(categoryNames).find((value): value is Category => value === e.target.value) ?? ""); setTopic(""); }}><option value="">All layers</option>{Object.entries(categoryNames).map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-      <label className="field"><span id="practice-topic-label">Topic</span><select aria-labelledby="practice-topic-label" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">All topics</option>{getTopics(category || undefined).map((item) => <option value={slugify(item.name)} key={`${item.category}:${item.slug}`}>{item.name}</option>)}</select></label>
-      <label className="field"><span id="practice-count-label">Number of questions</span><select aria-labelledby="practice-count-label" value={count} onChange={(e) => setCount(parsePracticeCount(e.target.value) ?? "10")}>{practiceCounts.map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
+      <label className="field"><span id="practice-year-label">Year</span><select aria-labelledby="practice-year-label" value={year} onChange={(e) => dispatch({ type: "year", value: e.target.value })}><option value="">All years</option>{getAvailableYears().map((value) => <option key={value}>{value}</option>)}</select></label>
+      <label className="field"><span id="practice-category-label">Layer</span><select aria-labelledby="practice-category-label" value={category} onChange={(e) => dispatch({ type: "category", value: e.target.value })}><option value="">All layers</option>{Object.entries(categoryNames).map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+      <label className="field"><span id="practice-topic-label">Topic</span><select aria-labelledby="practice-topic-label" value={topic} onChange={(e) => dispatch({ type: "topic", value: e.target.value })}><option value="">All topics</option>{getTopics(category || undefined).map((item) => <option value={slugify(item.name)} key={`${item.category}:${item.slug}`}>{item.name}</option>)}</select></label>
+      <label className="field"><span id="practice-count-label">Number of questions</span><select aria-labelledby="practice-count-label" value={count} onChange={(e) => dispatch({ type: "count", value: parsePracticeCount(e.target.value) ?? "10" })}>{practiceCounts.map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
     </div><p><strong>{available.length}</strong> questions available with these settings.</p>
-    <button className="button" disabled={!available.length} onClick={start}>Start practice →</button>
+    <button className="button" disabled={!available.length} onClick={() => dispatch({ type: "start" })}>Start practice →</button>
     {lastViewed && <p style={{fontSize:".85rem",marginTop:22}}>Last viewed: <Link className="text-link" href={`/questions/${lastViewed}`}>return to question</Link></p>}
-    <div className="actions"><ResetProgressButton onReset={() => { setLastViewed(undefined); reset(); }} /></div>
+    <div className="actions"><ResetProgressButton onReset={() => dispatch({ type: "clear-progress" })} /></div>
   </div>;
 }

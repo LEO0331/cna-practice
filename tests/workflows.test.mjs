@@ -20,3 +20,14 @@ test("workflow action references are pinned and deployment permissions are job-s
   assert.match(deploy, /^permissions: \{\}$/m);
   assert.match(deploy, /deploy:\n    permissions:\n      pages: write\n      id-token: write/);
 });
+
+test("release verification is gated on build and deployment, with read-only smoke permissions", () => {
+  const ci = read("ci.yml");
+  assert.match(ci, /npm run test:mutation/);
+  assert.match(ci, /npm run check:budgets/);
+  const deploy = read("deploy.yml");
+  assert.match(deploy, /smoke:\n    needs: \[build, deploy\]/);
+  assert.match(deploy, /EXPECTED_WORKER_SHA256: \$\{\{ needs\.build\.outputs\.worker_sha256 \}\}/);
+  assert.match(deploy, /sha256sum out\/sw\.js/);
+  assert.match(deploy, /node scripts\/smokePages\.mjs/);
+});
