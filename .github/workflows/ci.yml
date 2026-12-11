@@ -1,8 +1,8 @@
 name: CI
 
-# Checks pull requests; pushes to main are checked and deployed by deploy.yml.
 on:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,21 +10,50 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAGES_BASE_PATH: /cna-practice
+      SITE_URL: https://leo0331.github.io/cna-practice
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
+      - run: npm ci
+      - run: npm run check:fast
+      - run: npm run audit:exports
+      - run: npm run build
+      - run: node scripts/checkExport.mjs
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Check
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PAGES_BASE_PATH: /cna-practice
+      SITE_URL: https://leo0331.github.io/cna-practice
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Allow Chromium sandbox user namespaces
         run: |
-          npm run lint
-          npm run typecheck
-          npm test
-          npm run build
+          if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ]; then
+            sudo apparmor_parser -r <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile cna-ci-chromium /home/runner/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          fi
+      - run: npm run build
+      - run: npm run test:browser
