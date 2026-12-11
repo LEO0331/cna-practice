@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +38,16 @@ export async function verifyExport(directory = "out", base = "/cna-practice") {
   const match = worker.match(/^const OFFLINE_FILES = (.+);$/m);
   if (!match || !/^const OFFLINE_VERSION = "[a-f0-9]{20}";$/m.test(worker)) throw new Error("Missing content-versioned offline manifest");
   const cached = new Set(JSON.parse(match[1]));
+  const integrityMatch = worker.match(/^const OFFLINE_INTEGRITY = (.+);$/m);
+  if (!integrityMatch) throw new Error("Missing offline integrity manifest");
+  const integrity = JSON.parse(integrityMatch[1]);
+  if (Object.keys(integrity).length !== cached.size) throw new Error("Offline manifest entry mismatch");
+  for (const route of cached) {
+    if (typeof route !== "string" || (route !== "./" && !/^[A-Za-z0-9_./-]+$/.test(route)) || route.split("/").includes("..") || route.startsWith("/")) throw new Error("Invalid offline route: " + route);
+    const relative = route === "./" ? "index.html" : route.endsWith("/") ? route + "index.html" : route;
+    const bytes = await readFile(path.join(root, relative));
+    if (integrity[route]?.bytes !== bytes.length || integrity[route]?.sha256 !== createHash("sha256").update(bytes).digest("hex")) throw new Error("Offline integrity mismatch: " + route);
+  }
   for (const route of routes) if (!cached.has(route || "./")) throw new Error("Missing offline route: " + route);
   await file("sitemap.xml");
   return { routes: routes.length, assetReferences, offlineFiles: cached.size };

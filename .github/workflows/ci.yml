@@ -25,8 +25,10 @@ jobs:
       - run: npm ci
       - run: npm run check:fast
       - run: npm run audit:exports
+      - run: npm run test:mutation
       - run: npm run build
       - run: node scripts/checkExport.mjs
+      - run: npm run check:budgets
 
   browser:
     runs-on: ubuntu-latest

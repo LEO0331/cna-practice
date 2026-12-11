@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { limits, enforceBudget } from "./buildBudgets.mjs";
 
 export async function buildOfflineCache(outputDirectory) {
   const template = await readFile(new URL("./offline-worker.js", import.meta.url), "utf8");
@@ -16,16 +17,23 @@ export async function buildOfflineCache(outputDirectory) {
   await walk(outputDirectory);
   files.sort();
   const hash = createHash("sha256").update(template);
+  enforceBudget("Offline files", files.length, limits.offlineFiles);
   let bytes = 0;
+  const integrity = {};
+  const urlFor = file => file === "index.html" ? "./" : file.endsWith("/index.html") ? file.slice(0, -10) : file;
   for (const file of files) {
     const content = await readFile(path.join(outputDirectory, file));
-    hash.update(file).update(content);
+    enforceBudget("Offline file " + file, content.length, limits.offlineFileBytes);
+    const sha256 = createHash("sha256").update(content).digest("hex");
+    hash.update(JSON.stringify([file, content.length, sha256]));
+    integrity[urlFor(file)] = { bytes: content.length, sha256 };
     bytes += content.length;
+    enforceBudget("Offline bytes", bytes, limits.offlineBytes);
   }
   const version = hash.digest("hex").slice(0, 20);
   // Directory URLs are the URLs used by Next links and the exported site.
-  const urls = files.map((file) => file === "index.html" ? "./" : file.endsWith("/index.html") ? file.slice(0, -10) : file);
-  const manifest = `const OFFLINE_VERSION = ${JSON.stringify(version)};\nconst OFFLINE_FILES = ${JSON.stringify(urls)};`;
+  const urls = files.map(urlFor);
+  const manifest = `const OFFLINE_VERSION = ${JSON.stringify(version)};\nconst OFFLINE_FILES = ${JSON.stringify(urls)};\nconst OFFLINE_INTEGRITY = ${JSON.stringify(integrity)};`;
   await writeFile(path.join(outputDirectory, "sw.js"), template.replace("/* OFFLINE_MANIFEST */", manifest));
   return { version, files: urls, bytes };
 }

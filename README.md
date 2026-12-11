@@ -119,3 +119,5 @@ The typed data boundary allows a later JSON, CMS, or database import without cha
 ## Engineering quality
 
 See [engineering quality gates](docs/engineering-quality.md) and [repository instructions](AGENTS.md). PR CI includes a production-base-path export check and real Chromium verification; branch protection must be configured separately.
+
+PR CI also runs curated mutation checks and export JavaScript budgets. The offline build enforces file-count/byte budgets and verifies precached responses against the release manifest. The public deployment smoke check compares the served worker to the exact build digest. See docs/engineering-quality.md for limits and verification commands.

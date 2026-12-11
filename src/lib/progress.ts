@@ -3,6 +3,8 @@ import { clearPracticeSession } from "./practice-session.ts";
 export type Progress = { reviewed: string[]; bookmarked: string[]; lastViewed?: string };
 const key = "cna-practice-progress-v1";
 const empty = (): Progress => ({ reviewed: [], bookmarked: [] });
+// Tab-local fallback only when storage fails; never shared between server requests.
+let volatileProgress: Progress | undefined;
 
 /** Salvage valid IDs without changing the v1 storage format or inventing progress. */
 export function parseProgress(value: unknown, knownIds: readonly string[]): Progress {
@@ -16,19 +18,30 @@ export function parseProgress(value: unknown, knownIds: readonly string[]): Prog
 }
 export function readProgress(knownIds: readonly string[]): Progress {
   if (typeof window === "undefined") return empty();
+  if (volatileProgress) return parseProgress(volatileProgress, knownIds);
   try { return parseProgress(JSON.parse(localStorage.getItem(key) ?? "null"), knownIds); }
   catch { return empty(); }
 }
 export function saveProgress(value: Progress): void {
-  try {
-    if (typeof window !== "undefined") localStorage.setItem(key, JSON.stringify(value));
-  } catch { /* Practice remains usable when device storage is unavailable. */ }
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(key, JSON.stringify(value)); volatileProgress = undefined; }
+  catch { volatileProgress = { ...value, reviewed: [...value.reviewed], bookmarked: [...value.bookmarked] }; }
 }
 export function clearProgress(): void {
   clearPracticeSession();
-  try {
-    if (typeof window !== "undefined") localStorage.removeItem(key);
-  } catch { /* Device storage may be unavailable. */ }
+  if (typeof window === "undefined") return;
+  try { localStorage.removeItem(key); volatileProgress = undefined; }
+  catch { volatileProgress = empty(); }
+}
+// Read before each mutation so sequential changes from other tabs are not overwritten by stale component state.
+// localStorage is not transactional across tabs; simultaneous writes can still race.
+export function updateProgress(knownIds: readonly string[], id: string, field?: "reviewed" | "bookmarked"): Progress {
+  const current = readProgress(knownIds);
+  if (!knownIds.includes(id)) return current;
+  const next = { ...current, lastViewed: id };
+  if (field) next[field] = current[field].includes(id) ? current[field].filter(value => value !== id) : [...current[field], id];
+  saveProgress(next);
+  return next;
 }
 export function progressSummary(progress: Progress, ids: string[]): { reviewed: number; bookmarked: number; total: number; lastViewed?: string } {
   const normalized = parseProgress(progress, ids);
